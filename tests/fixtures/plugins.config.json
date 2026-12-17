@@ -1,0 +1,5 @@
+{
+  "plugins": [
+    { "module": "./pair", "options": { "reply": "pong" } }
+  ]
+}

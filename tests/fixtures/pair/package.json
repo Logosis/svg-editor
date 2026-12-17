@@ -1,0 +1,11 @@
+{
+  "name": "test-pair",
+  "type": "module",
+  "main": "./index.ts",
+  "contributes": {
+    "shapes": ["pair"],
+    "commands": ["ping"],
+    "attributes": ["pair-color"],
+    "decorators": ["pair-tag"]
+  }
+}

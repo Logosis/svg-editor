@@ -1,29 +1,28 @@
-import { Circle } from './Circle.js';
-import { Ellipse } from './Ellipse.js';
-import { Group } from './Group.js';
-import { Line } from './Line.js';
-import { Rect } from './Rect.js';
-import { Text } from './Text.js';
-import { ShapeDefinition } from './ShapeDefinition.js';
 import type { Shape } from './Shape.js';
+import type { ShapeCreator, ShapeProvider } from './ShapeProvider.js';
 
-export class ShapeFactory {
-  // The only type-name dispatch; SVG imports use the same definitions as create.
-  private readonly definitions = new Map<string, ShapeDefinition>([
-    ['rect', new ShapeDefinition(['x', 'y', 'width', 'height'], (id, v) => new Rect(id, v[0]!, v[1]!, v[2]!, v[3]!), 'fill')],
-    ['circle', new ShapeDefinition(['cx', 'cy', 'r'], (id, v) => new Circle(id, v[0]!, v[1]!, v[2]!), 'fill')],
-    ['ellipse', new ShapeDefinition(['cx', 'cy', 'rx', 'ry'], (id, v) => new Ellipse(id, v[0]!, v[1]!, v[2]!, v[3]!), 'fill')],
-    ['line', new ShapeDefinition(['x1', 'y1', 'x2', 'y2'], (id, v) => new Line(id, v[0]!, v[1]!, v[2]!, v[3]!), 'stroke')],
-    ['text', new ShapeDefinition(['x', 'y'], (id, v, text) => new Text(id, v[0]!, v[1]!, text), undefined, true)],
-    ['g', new ShapeDefinition([], id => new Group(id))],
-  ]);
-  private definition(type: string): ShapeDefinition {
-    const definition = this.definitions.get(type);
-    if (!definition) throw new Error(`unknown shape type: ${type} (is the plugin loaded?)`);
-    return definition;
+export class ShapeFactory implements ShapeCreator {
+  constructor(private readonly providers: ReadonlyMap<string, ShapeProvider>) {}
+
+  private provider(type: string): ShapeProvider {
+    const provider = this.providers.get(type);
+    if (!provider) throw new Error(`unknown shape type: ${type} (is the plugin loaded?)`);
+    return provider;
   }
-  create(type: string, id: string, args: readonly string[]): Shape { return this.definition(type).create(id, args); }
-  fromSvg(type: string, id: string, attributes: Readonly<Record<string, string>>, text: string): Shape {
-    return this.definition(type).fromSvg(id, attributes, text);
+
+  create(type: string, id: string, args: readonly string[]): Shape {
+    const shape = this.provider(type).create(id, args, this);
+    if (shape.id !== id) throw new Error(`unexpected shape id: ${shape.id}`);
+    return shape;
+  }
+
+  fromSvg(tag: string, id: string, attributes: Readonly<Record<string, string>>, text: string, children: readonly Shape[]): Shape {
+    const kind = attributes['data-kind'];
+    const specialized = kind ? this.providers.get(kind) : undefined;
+    const provider = specialized && specialized.svgTag === tag ? specialized : this.provider(tag);
+    const shape = provider.fromSvg(id, attributes, text, children);
+    if (shape.id !== id) throw new Error(`unexpected shape id: ${shape.id}`);
+    if (children.length && !shape.isContainer) throw new Error(`unsupported nested content in <${tag}>`);
+    return shape;
   }
 }

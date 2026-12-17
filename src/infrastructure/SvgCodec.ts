@@ -1,14 +1,13 @@
 import { DOMParser, type Element, type Node } from '@xmldom/xmldom';
 import type { DocumentCodec } from '../application/DocumentCodec.js';
 import { SvgDocument } from '../model/SvgDocument.js';
-import { ShapeFactory } from '../model/ShapeFactory.js';
-import { Group } from '../model/Group.js';
+import type { ShapeFactory } from '../model/ShapeFactory.js';
 import type { Shape } from '../model/Shape.js';
 import { Validation } from '../model/Validation.js';
 import { XmlWriter } from './XmlWriter.js';
 
 export class SvgCodec implements DocumentCodec {
-  constructor(private readonly factory = new ShapeFactory()) {}
+  constructor(private readonly factory: ShapeFactory) {}
   private elements(node: Node): Element[] {
     return Array.from(node.childNodes).filter((child): child is Element => child.nodeType === 1);
   }
@@ -57,10 +56,8 @@ export class SvgCodec implements DocumentCodec {
         id = `${type}${serial}`; used.add(id);
         warnings.push(`warning: assigned id ${id} to unnamed <${type}>`);
       }
-      const shape = this.factory.fromSvg(type, id, attrs, element.textContent ?? '');
-      const children = this.elements(element);
-      if (shape instanceof Group) children.forEach(child => shape.insert(parse(child)));
-      else if (children.length) throw new Error(`unsupported nested content in <${type}>`);
+      const children = this.elements(element).map(parse);
+      const shape = this.factory.fromSvg(type, id, attrs, element.textContent ?? '', children);
       if (shape.text === undefined && Array.from(element.childNodes).some(child => (child.nodeType === 3 || child.nodeType === 4) && child.nodeValue?.trim())) throw new Error(`unexpected text in <${type}>`);
       return shape;
     };

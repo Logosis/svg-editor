@@ -4,6 +4,7 @@ import { Validation } from './Validation.js';
 export class Group extends Shape {
   private readonly items: Shape[] = [];
   constructor(id: string) { super(id, 'g', {}); }
+  get canUngroup(): boolean { return true; }
   override get isContainer(): boolean { return true; }
   override get children(): readonly Shape[] { return [...this.items]; }
 

@@ -1,3 +1,81 @@
+# Phase 2 CLI 框架与插件接入
+
+从 `final` 开始，保留原来 19 条命令、6 种图形和编辑快照。组员可用 `npm ci`、`npm run check` 验证当前版本。重构前后的依赖图见 [Phase 1](architecture.puml) 和 [Phase 2](phase2.puml)，首版指标见 [CLI 指标](../docs/metrics/README.md)。
+
+## 给插件开发者
+
+每个插件使用独立的包目录，建议放在 `src/plugins/<包名>/`。只从 [src/api/index.ts](../src/api/index.ts) 导入公开类型和领域对象。目录内的 `package.json` 声明 `name`、`type: "module"`、`main` 和 `contributes`。入口默认导出实现 `Plugin` 的对象，同步执行 `activate(context, options)`。插件类的实例在激活时创建，状态由本次会话持有。
+
+可运行的最小完整示例见 [测试插件](../tests/fixtures/pair/index.ts)、[包清单](../tests/fixtures/pair/package.json) 和 [集成测试](../tests/extensions.test.ts)。执行以下命令启动示例。
+
+```sh
+npm run cli -- --config tests/fixtures/plugins.config.json
+```
+
+```text
+ping
+init
+create pair p
+set p color red
+tree
+undo
+tree
+```
+
+`ping` 在初始化前返回 `pong`。第一次树输出中两个子节点均为红色，一次撤销即可清除两处填充。此示例仅在测试配置中启用。
+
+### 两种装配
+
+- **代码装配**。在 [bootstrap.ts](../src/host/bootstrap.ts) 的 `start` 中为配置分支加 `else`，在其中调用 `host.load(manifest, plugin, options)`。导入包的默认导出和同一份清单。内置图形、命令在 `createHost` 中优先安装。
+- **配置装配**。运行 `npm run cli -- --config plugins.config.json`。按数组顺序加载，`enabled: false` 跳过。路径相对配置文件解析，包名走 Node 模块解析。配置文件中的 `options` 原样作为第二个参数传入，默认空对象。源码模式用 tsx 加载 TypeScript 入口，运行编译版时将插件入口指向编译后的 JavaScript。
+
+例如在仓库根配置中加载测试包：
+
+```json
+{
+  "plugins": [
+    { "module": "./tests/fixtures/pair", "options": { "reply": "pong" } }
+  ]
+}
+```
+
+### 扩展点与调用位置
+
+| 接口 | 注册与实现 | 调用位置 | 缺省行为与错误 |
+|---|---|---|---|
+| `ShapeProvider` | `registerShape`，内置 `src/plugins/shapes/index.ts` 的六个 `ShapeDefinition` 实例 | `src/model/ShapeFactory.ts` 的 `create`、`fromSvg`，后者由 `src/infrastructure/SvgCodec.ts` 的 `decode` 调用 | 未知类型报 `unknown shape type`，专用类型缺席时按 SVG 标签读回。返回不同 id 报 `unexpected shape id` |
+| `Command` | `registerCommand`，`src/plugins/commands/index.ts` 登记名称、语法和构建函数 | `src/cli/PluginRegistry.ts` 的 `command`、`help` 与 `src/cli/CommandProcessor.ts` 的 `process` | 未加载的命令从帮助中消失，调用报 `unknown command`。参数规则由各命令校验 |
+| `TreeDecorator` | `registerDecorator`，测试包 `PairTag` | `src/plugins/commands/TreeCommand.ts` 的 `execute` 对画布、子树根及子节点调用 `PluginRegistry.decorate` | 无标签时逐字节保留标题，非字符串或跨行标签报 `invalid tree label` |
+| `AttributeHandler` | `registerAttribute`，测试包 `PairColor` | `src/plugins/commands/SetCommand.ts` 的 `apply` 调用 `PluginRegistry.set` | 无匹配时走 `Shape.set`，未知属性报 `unknown attribute`。多匹配报 `ambiguous attribute`，异常时恢复快照 |
+
+只读命令继承 `Command`，通过 `build` 为每次调用创建新实例。需要文档时读取 `editor.document`，无文档也能运行的命令可以直接使用构造器注入的服务。编辑命令继承 `EditCommand`，实现 `apply`。跨插件创建子图形可调用 `ShapeProvider.create` 的第三个参数 `shapes.create(...)`。
+
+## 设计决策
+
+### ADR 1 · 属性冲突与原子性
+
+`handles` 接收只读图形视图，按注册顺序检查，命中多个时整条命令失败。唯一匹配者通过 `apply` 取得目标对象并调用公开方法修改子部件。复用 `EditCommand.execute` 的前后快照，成功后才入栈。处理器抛错即恢复原文档，保留 undo 和 redo 两栈。处理器只修改当前文档，文件等外部副作用不在快照覆盖范围内。
+
+### ADR 2 · 专用容器读回与降级
+
+解析器先校验全局 ID，再自底向上解析子树。专用提供者以 `name` 匹配 `data-kind`，以 `svgTag` 匹配元素标签。两者吻合就把已解析子节点交给该提供者校验，缺失必要部件时抛错拒绝整个读入。未安装时使用原标签提供者，普通分组会保留元数据。容器子类可覆写 `kind`、`canUngroup` 和 `remove` 保护子部件，`clone` 必须保留实际子类、样式和子节点顺序。文档在挂接整棵子树前检查 ID 冲突。
+
+### ADR 3 · 保存点与标签顺序
+
+成功的 `init`、`read`、`save` 建立独立文档快照。标签可从 `TreeContext` 读取当前文档和保存点，按内容差异判断新建及修改，比较子树时可向祖先传播，撤销回保存点后消除差异。标签实例自行保存缓存。画布行传入的形状为 `undefined`。按注册顺序用一个空格拼接非空标签。
+
+### ADR 4 · 加载与回滚
+
+先完整校验配置结构，失败时输出 `error: invalid plugin config` 并以默认能力启动。两种装配均经过 `PluginLoader.load`。每个插件独立暂存，按四类名称集合与清单核对后一次提交。同类重名、清单不符或激活异常将放弃本次暂存。模块解析、模块求值和激活分开处理，防止把缺失的内部依赖误报为插件不存在。具体失败输出与恢复路径见 [加载器测试](../tests/loader.test.ts)。
+
+## 验证与 AI 建议复核
+
+最初设想重写命令和历史管理，检查 Phase 1 源码后保留已有命令基类和快照机制。针对多部件修改中途失败、重复注册、跨类别清单错配和无插件读回增加回归测试。原有命令和图形测试改为从宿主注入注册表。
+
+[基础会话](transcript/cli-1.txt) 由 Phase 1 第 6 节命令及 `help` 组成。对照输出、错误流及生成的 SVG 取自 `final` 实际构建。测试在临时目录复制 `examples/other.svg` 后调用两种装配入口，分别比较字节和退出码。会话中有意触发非法分组与保存后撤销，因此退出码为 1。
+
+---
+
 # SVG 编辑器 Phase 1：架构与开发记录
 
 ## 架构方案

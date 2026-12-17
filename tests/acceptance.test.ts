@@ -1,3 +1,4 @@
+import { createHost } from '../src/host/bootstrap.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
@@ -20,7 +21,7 @@ test('real CLI reads scripts to EOF, writes SVG, and exits successfully', () => 
     assert.equal(result.stderr, '');
     assert.match(result.stdout, /svg-editor 0.1/);
     assert.match(result.stdout, /rect#start/);
-    assert.equal(new SvgCodec().decode(readFileSync(path, 'utf8')).document.count, 4);
+    assert.equal(new SvgCodec(createHost().registry.shapes).decode(readFileSync(path, 'utf8')).document.count, 4);
     assert.deepEqual(readdirSync(directory), ['中文 diagram.svg']);
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });

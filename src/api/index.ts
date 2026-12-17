@@ -1,0 +1,12 @@
+export type * from './Plugin.js';
+export type * from '../model/ShapeProvider.js';
+export type { MarkupWriter } from '../model/MarkupWriter.js';
+export { Shape } from '../model/Shape.js';
+export { Group } from '../model/Group.js';
+export { ShapeDefinition } from '../model/ShapeDefinition.js';
+export { Validation } from '../model/Validation.js';
+export type { SvgDocument } from '../model/SvgDocument.js';
+export type { Editor } from '../application/Editor.js';
+export { Command } from '../commands/Command.js';
+export { EditCommand } from '../commands/EditCommand.js';
+export type { CommandHistory } from '../commands/CommandHistory.js';

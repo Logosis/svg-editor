@@ -1,0 +1,48 @@
+@startuml
+left to right direction
+component main
+package host {
+  component bootstrap
+  component PluginLoader
+  component config
+}
+package "CLI core" {
+  component cli
+  component api
+  component commands
+  component application
+  component model
+  component infrastructure
+}
+package plugins {
+  component "builtin-commands" as builtinCommands
+  component "builtin-shapes" as builtinShapes
+  component "optional plugin" as optional
+}
+main --> bootstrap
+main --> cli
+main --> application
+main --> infrastructure
+bootstrap --> PluginLoader
+bootstrap --> builtinCommands
+bootstrap --> builtinShapes
+PluginLoader --> config
+PluginLoader --> api
+PluginLoader --> cli
+PluginLoader ..> optional : dynamic import
+builtinCommands --> api
+builtinShapes --> api
+optional --> api
+cli --> api
+cli --> commands
+cli --> application
+cli --> model
+api --> commands
+api --> application
+api --> model
+commands --> application
+commands --> model
+application --> model
+infrastructure --> application
+infrastructure --> model
+@enduml

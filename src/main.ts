@@ -3,8 +3,11 @@ import { Editor } from './application/Editor.js';
 import { CommandProcessor } from './cli/CommandProcessor.js';
 import { NodeFileStore } from './infrastructure/NodeFileStore.js';
 import { SvgCodec } from './infrastructure/SvgCodec.js';
+import { start } from './host/bootstrap.js';
 
-const processor = new CommandProcessor(new Editor(new NodeFileStore(), new SvgCodec()));
+const registry = await start(process.argv.slice(2));
+const editor = new Editor(new NodeFileStore(), new SvgCodec(registry.shapes));
+const processor = new CommandProcessor(editor, registry);
 const terminal = Boolean(process.stdin.isTTY && process.stdout.isTTY);
 const input = createInterface({ input: process.stdin, output: terminal ? process.stdout : undefined, terminal, crlfDelay: Infinity });
 console.log("svg-editor 0.1 — type 'help' for commands");

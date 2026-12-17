@@ -15,6 +15,7 @@ export abstract class Shape {
 
   get id(): string { return this.identifier; }
   get type(): string { return this.tag; }
+  get kind(): string { return this.type; }
   get label(): string { return `${this.type}#${this.id}`; }
   get children(): readonly Shape[] { return []; }
   get text(): string | undefined { return undefined; }

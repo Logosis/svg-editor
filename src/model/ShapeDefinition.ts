@@ -1,8 +1,12 @@
+import { Group } from './Group.js';
+import type { ShapeProvider } from './ShapeProvider.js';
 import type { Shape } from './Shape.js';
 import { Validation } from './Validation.js';
 
-export class ShapeDefinition {
+export class ShapeDefinition implements ShapeProvider {
   constructor(
+    readonly name: string,
+    readonly syntax: string,
     private readonly geometry: readonly string[],
     private readonly build: (id: string, values: number[], text: string) => Shape,
     private readonly optionalStyle?: string,
@@ -18,9 +22,10 @@ export class ShapeDefinition {
     return shape;
   }
 
-  fromSvg(id: string, attributes: Readonly<Record<string, string>>, text: string): Shape {
+  fromSvg(id: string, attributes: Readonly<Record<string, string>>, text: string, children: readonly Shape[]): Shape {
     const values = this.geometry.map(key => Validation.number(attributes[key] ?? '0', key));
     const shape = this.build(id, values, text);
+    if (shape instanceof Group) children.forEach(child => shape.insert(child));
     for (const [key, value] of Object.entries(attributes)) {
       if (key === 'id' || this.geometry.includes(key) || key === 'xmlns') continue;
       if (['fill', 'stroke', 'stroke-width'].includes(key)) shape.set(key, value);

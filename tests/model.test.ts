@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SvgDocument } from '../src/model/SvgDocument.js';
 import { Group } from '../src/model/Group.js';
-import { ShapeFactory } from '../src/model/ShapeFactory.js';
+import { createHost } from '../src/host/bootstrap.js';
 
 test('all six shapes clone independently and keep their geometry/style behavior', () => {
-  const factory = new ShapeFactory();
+  const factory = createHost().registry.shapes;
   const cases: [string, string[]][] = [
     ['rect', ['1', '2', '3', '4', 'red']], ['circle', ['1', '2', '3']],
     ['ellipse', ['1', '2', '3', '4']], ['line', ['1', '2', '3', '4', 'black']],
@@ -24,7 +24,7 @@ test('all six shapes clone independently and keep their geometry/style behavior'
 });
 
 test('nested groups move and scale descendants, not stroke width', () => {
-  const factory = new ShapeFactory();
+  const factory = createHost().registry.shapes;
   const doc = new SvgDocument();
   doc.add(new Group('outer'));
   doc.add(new Group('inner'), 'outer');
@@ -39,7 +39,7 @@ test('nested groups move and scale descendants, not stroke width', () => {
 
 test('group uses document order and restores ungroup children at container position', () => {
   const doc = new SvgDocument();
-  const factory = new ShapeFactory();
+  const factory = createHost().registry.shapes;
   doc.add(new Group('scene'));
   for (const id of ['a', 'b', 'c']) doc.add(factory.create('circle', id, ['0', '0', '1']), 'scene');
   doc.group('pair', ['c', 'a']);
@@ -68,7 +68,7 @@ test('cross-parent grouping, duplicate IDs, cycle and ancestor selection validat
 
 test('overflow is rejected before any subtree is modified', () => {
   const doc = new SvgDocument();
-  const factory = new ShapeFactory();
+  const factory = createHost().registry.shapes;
   doc.add(new Group('g'));
   doc.add(factory.create('circle', 'small', ['1', '2', '3']), 'g');
   doc.add(factory.create('circle', 'large', ['1e308', '2', '3']), 'g');

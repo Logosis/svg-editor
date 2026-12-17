@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SvgCodec } from '../src/infrastructure/SvgCodec.js';
-import { ShapeFactory } from '../src/model/ShapeFactory.js';
+import { createHost } from '../src/host/bootstrap.js';
 import { SvgDocument } from '../src/model/SvgDocument.js';
 import { Group } from '../src/model/Group.js';
 
 test('all supported geometry, styles, metadata and XML text survive round trip', () => {
-  const codec = new SvgCodec();
+  const codec = new SvgCodec(createHost().registry.shapes);
   const doc = new SvgDocument(400, 300);
-  const factory = new ShapeFactory();
+  const factory = createHost().registry.shapes;
   doc.add(new Group('g'));
   const shapes: [string, string[]][] = [
     ['rect', ['0.1', '-2', '3.5', '4', '#fff']], ['circle', ['1', '2', '3']],
@@ -31,7 +31,7 @@ test('all supported geometry, styles, metadata and XML text survive round trip',
 });
 
 test('automatic IDs reserve all explicit IDs, including later nodes and the SVG root', () => {
-  const codec = new SvgCodec();
+  const codec = new SvgCodec(createHost().registry.shapes);
   const result = codec.decode('<svg id="g1"><g><rect/><rect id="rect1"/><rect/><text>中文</text></g></svg>');
   assert.deepEqual(result.warnings, [
     'warning: assigned id g2 to unnamed <g>', 'warning: assigned id rect2 to unnamed <rect>',
@@ -42,7 +42,7 @@ test('automatic IDs reserve all explicit IDs, including later nodes and the SVG 
 });
 
 test('root viewBox and inherited appearance survive, resize resets viewBox coherently', () => {
-  const codec = new SvgCodec();
+  const codec = new SvgCodec(createHost().registry.shapes);
   const { document } = codec.decode('<svg width="400" height="300" viewBox="-20 -30 200 150" fill="red" preserveAspectRatio="xMidYMid meet"><circle id="c" r="2"/></svg>');
   assert.match(codec.encode(document), /viewBox="-20 -30 200 150"/);
   assert.match(codec.encode(document), /fill="red"/);
@@ -52,7 +52,7 @@ test('root viewBox and inherited appearance survive, resize resets viewBox coher
 });
 
 test('CDATA, entity references and empty text retain content', () => {
-  const codec = new SvgCodec();
+  const codec = new SvgCodec(createHost().registry.shapes);
   const { document } = codec.decode('<svg><text id="a"><![CDATA[<中文>]]>&amp;&#10;end</text><text id="b"/></svg>');
   assert.equal(document.find('a').text, '<中文>&\nend');
   assert.equal(document.find('b').text, '');
@@ -60,7 +60,7 @@ test('CDATA, entity references and empty text retain content', () => {
 });
 
 test('duplicate IDs, malformed XML and unsupported features fail explicitly', () => {
-  const codec = new SvgCodec();
+  const codec = new SvgCodec(createHost().registry.shapes);
   const invalid = [
     '', '<html/>', '<svg><rect></svg>', '<svg><rect id="x"/><g id="x"/></svg>',
     '<svg id="x"><rect id="x"/></svg>', '<svg><rect id=""/></svg>',
@@ -77,7 +77,7 @@ test('duplicate IDs, malformed XML and unsupported features fail explicitly', ()
 });
 
 test('provided external SVG example imports seven elements with one warning', () => {
-  const { document, warnings } = new SvgCodec().decode(`<?xml version="1.0" encoding="UTF-8"?>
+  const { document, warnings } = new SvgCodec(createHost().registry.shapes).decode(`<?xml version="1.0" encoding="UTF-8"?>
     <svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300">
       <rect x="0" y="0" width="400" height="300" fill="#ffffff"/>
       <text id="t1" x="10" y="290">imported</text>

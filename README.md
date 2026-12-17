@@ -1,4 +1,6 @@
-# SVG 编辑器 · Phase 1
+# SVG 编辑器 · Phase 2 CLI 框架
+
+基于 Phase 1 的 `final` 重构。默认注册原有 19 条命令和 6 种图形。插件开发从 [接入说明](doc/README.md) 和 [公开接口](src/api/index.ts) 开始。
 
 用 TypeScript 编写的命令行 SVG 编辑器，支持六种图形、嵌套分组、撤销重做和 SVG 文件读写。
 
@@ -10,6 +12,8 @@
 npm ci
 npm run cli
 ```
+
+配置装配使用 `npm run cli -- --config plugins.config.json`。根配置默认无可选插件。运行 `npm run cli -- --config tests/fixtures/plugins.config.json` 后可输入 `ping` 验证插件加载。
 
 交互输入示例：
 

@@ -5,3 +5,4 @@
 *.svg text eol=lf
 *.commands text eol=lf
 *.puml text eol=lf
+doc/transcript/* text eol=lf
